@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>贪吃蛇</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #1a1a2e;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  font-family: Arial, sans-serif;
+}
+.game-wrapper {
+  background: #16213e;
+  padding: 30px;
+  border-radius: 16px;
+  box-shadow: 0 0 40px rgba(0,0,0,0.5);
+  text-align: center;
+}
+h1 {
+  color: #e94560;
+  margin-bottom: 16px;
+  font-size: 28px;
+  letter-spacing: 2px;
+}
+canvas {
+  display: block;
+  margin: 0 auto;
+  border: 2px solid #0f3460;
+  border-radius: 8px;
+  background: #0f3460;
+  width: 400px;
+  height: 400px;
+}
+.score {
+  color: #fff;
+  font-size: 20px;
+  margin: 12px 0;
+}
+.score span { color: #e94560; font-weight: bold; }
+.controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 12px;
+}
+.controls button {
+  background: #e94560;
+  color: #fff;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.controls button:hover { background: #c73652; }
+.controls button:active { transform: scale(0.96); }
+.tip { color: #aaa; font-size: 13px; margin-top: 10px; }
+select {
+  background: #0f3460;
+  color: #fff;
+  border: 1px solid #e94560;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+label { color: #ccc; font-size: 14px; margin-right: 6px; }
+</style>
+</head>
+<body>
+<div class="game-wrapper">
+  <h1>🐍 贪吃蛇</h1>
+  <canvas id="game" width="400" height="400"></canvas>
+  <div class="score">分数: <span id="score">0</span></div>
+  <div class="controls">
+    <button id="restartBtn">重新开始</button>
+    <div>
+      <label for="speed">速度</label>
+      <select id="speed">
+        <option value="150">简单</option>
+        <option value="100" selected>普通</option>
+        <option value="60">困难</option>
+      </select>
+    </div>
+  </div>
+  <div class="tip">方向键 / WASD 控制移动</div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const restartBtn = document.getElementById('restartBtn');
+const speedSelect = document.getElementById('speed');
+
+const SIZE = 20;
+const COLS = 20;
+const ROWS = 20;
+
+let snake, food, direction, nextDirection, score, gameLoop, running;
+
+function init() {
+  snake = [{x: 10, y: 10}];
+  direction = {x: 1, y: 0};
+  nextDirection = {x: 1, y: 0};
+  score = 0;
+  running = true;
+  scoreEl.textContent = 0;
+  spawnFood();
+}
+
+function spawnFood() {
+  while (true) {
+    food = {
+      x: Math.floor(Math.random() * COLS),
+      y: Math.floor(Math.random() * ROWS)
+    };
+    if (!snake.some(s => s.x === food.x && s.y === food.y)) break;
+  }
+}
+
+function update() {
+  if (!running) return;
+  direction = {...nextDirection};
+  const head = {
+    x: snake[0].x + direction.x,
+    y: snake[0].y + direction.y
+  };
+
+  // 穿墙
+  if (head.x < 0) head.x = COLS - 1;
+  if (head.x >= COLS) head.x = 0;
+  if (head.y < 0) head.y = ROWS - 1;
+  if (head.y >= ROWS) head.y = 0;
+
+  // 撞自身
+  if (snake.some(s => s.x === head.x && s.y === head.y)) {
+    running = false;
+    draw();
+    return;
+  }
+
+  snake.unshift(head);
+
+  if (head.x === food.x && head.y === food.y) {
+    score++;
+    scoreEl.textContent = score;
+    spawnFood();
+  } else {
+    snake.pop();
+  }
+
+  draw();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, 400, 400);
+
+  // 网格
+  ctx.strokeStyle = '#1a1a3e';
+  ctx.lineWidth = 0.5;
+  for (let i = 0; i <= COLS; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * SIZE, 0);
+    ctx.lineTo(i * SIZE, 400);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i * SIZE);
+    ctx.lineTo(400, i * SIZE);
+    ctx.stroke();
+  }
+
+  // 蛇
+  snake.forEach((seg, i) => {
+    const ratio = 1 - i / snake.length * 0.5;
+    const g = Math.floor(180 * ratio);
+    ctx.fillStyle = i === 0 ? '#4ecca3' : `rgb(30, ${g}, 100)`;
+    ctx.shadowBlur = i === 0 ? 10 : 0;
+    ctx.shadowColor = '#4ecca3';
+    ctx.beginPath();
+    ctx.roundRect(seg.x * SIZE + 1, seg.y * SIZE + 1, SIZE - 2, SIZE - 2, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+
+  // 食物
+  ctx.fillStyle = '#e94560';
+  ctx.shadowBlur = 12;
+  ctx.shadowColor = '#e94560';
+  ctx.beginPath();
+  ctx.arc(food.x * SIZE + SIZE/2, food.y * SIZE + SIZE/2, SIZE/2 - 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  if (!running) {
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(0, 0, 400, 400);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 30px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('游戏结束', 200, 200);
+  }
+}
+
+function keyHandler(e) {
+  const key = e.key;
+  e.preventDefault();
+  if (!running) return;
+  const map = {
+    'ArrowUp': {x: 0, y: -1}, 'ArrowDown': {x: 0, y: 1},
+    'ArrowLeft': {x: -1, y: 0}, 'ArrowRight': {x: 1, y: 0},
+    'w': {x: 0, y: -1}, 'W': {x: 0, y: -1},
+    's': {x: 0, y: 1}, 'S': {x: 0, y: 1},
+    'a': {x: -1, y: 0}, 'A': {x: -1, y: 0},
+    'd': {x: 1, y: 0}, 'D': {x: 1, y: 0}
+  };
+  const nd = map[key];
+  if (nd && (nd.x !== -direction.x || nd.y !== -direction.y)) {
+    nextDirection = nd;
+  }
+}
+
+// roundRect polyfill for canvas
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+    if (r > w/2) r = w/2;
+    if (r > h/2) r = h/2;
+    this.moveTo(x + r, y);
+    this.lineTo(x + w - r, y);
+    this.quadraticCurveTo(x + w, y, x + w, y + r);
+    this.lineTo(x + w, y + h - r);
+    this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    this.lineTo(x + r, y + h);
+    this.quadraticCurveTo(x, y + h, x, y + h - r);
+    this.lineTo(x, y + r);
+    this.quadraticCurveTo(x, y, x + r, y);
+  };
+}
+
+function startLoop() {
+  if (gameLoop) clearInterval(gameLoop);
+  const speed = parseInt(speedSelect.value);
+  gameLoop = setInterval(update, speed);
+}
+
+function restart() {
+  if (gameLoop) clearInterval(gameLoop);
+  init();
+  startLoop();
+  draw();
+}
+
+restartBtn.addEventListener('click', restart);
+speedSelect.addEventListener('change', () => {
+  if (gameLoop) clearInterval(gameLoop);
+  startLoop();
+});
+
+document.addEventListener('keydown', keyHandler);
+
+init();
+startLoop();
+draw();
+</script>
+</body>
+</html>
